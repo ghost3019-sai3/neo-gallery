@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEO Photo Gallery</title>
-<meta name="description" content="NEO Photo Gallery แกลเลอรีรูปภาพของ NEO แยกอัลบั้มตามวันที่">
+<meta name="description" content="NEO Photo Gallery แกลเลอรีรูปภาพของ NEO ทุกคนอัปโหลดรูปและสร้างอัลบั้มได้">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;0,700;1,700&family=Sarabun:wght@400;600&display=swap">
 <style>
 /* layout: navy logo stage, sticky album bar, masonry wall */
@@ -83,6 +83,23 @@ body{margin:0}
 img{max-width:100%}
 #dl{text-decoration:none;display:inline-block}
 #shelf:empty{display:none}
+
+#nav2{display:flex;flex-wrap:wrap;gap:8px}
+dialog.pop{width:min(440px,92vw);height:auto;max-width:92vw;max-height:92vh;border-radius:16px;margin:auto;background:var(--card);color:var(--fg);padding:20px}
+dialog.pop[open]{display:flex;flex-direction:column;gap:12px;padding-block:20px}
+dialog.pop h2{font:700 1.3rem var(--display);margin:0}
+dialog.pop label{display:flex;flex-direction:column;gap:3px;font-weight:600;font-size:.92rem}
+dialog.pop .field{width:100%}
+dialog::backdrop{background:rgba(5,10,36,.7)}
+#upBox{border:3px dashed var(--blue);border-radius:14px;padding:16px;text-align:center}
+#upBox.over{border-color:var(--pink)}
+.msg{margin:0;color:var(--muted);min-height:1.2em;overflow-wrap:anywhere}
+.bad{color:var(--pink)!important;font-weight:600}.ok{color:var(--teal)!important;font-weight:600}
+#bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--gold))}
+footer button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0}
+html{scroll-padding-top:70px}body{margin:0}[hidden]{display:none!important}img{max-width:100%}
+.album .cover{display:block}
 </style>
 </head>
 <body>
@@ -94,6 +111,8 @@ img{max-width:100%}
 <div class="stripe"></div>
 <nav><div class="wrap bar">
   <button class="chip" id="home" style="--c:var(--blue)">หน้าแรก</button>
+  <button class="btn" id="newAlbum">＋ สร้างอัลบั้ม</button>
+  <button class="btn" id="upOpen">＋ อัปโหลดรูป</button>
   <input id="q" type="search" placeholder="ค้นหาชื่อรูปหรืออัลบั้ม" aria-label="ค้นหาชื่อรูปหรืออัลบั้ม">
 </div></nav>
 <main class="wrap">
@@ -105,75 +124,225 @@ img{max-width:100%}
     <h2 id="emptyTitle">กำลังโหลดรูป…</h2><p id="emptyText"></p>
   </div>
 </main>
-<footer>NEO Photo Gallery</footer>
+<footer>NEO Photo Gallery · <button id="adminBtn">ผู้ดูแล</button></footer>
 
 <dialog id="lb" aria-label="ดูรูปขนาดใหญ่">
   <div class="row"><button class="btn plain" id="prev">‹ ก่อนหน้า</button><button class="btn plain" id="next">ถัดไป ›</button><button class="btn plain" id="close">ปิด ✕</button></div>
   <img id="big" alt="">
   <p id="lbCap"></p>
-  <div class="row"><a class="btn plain" id="dl" download>ดาวน์โหลด</a></div>
+  <div class="row" id="edit" hidden>
+    <input class="field" id="title" aria-label="ชื่อรูป" maxlength="120"><select id="move" aria-label="อัลบั้ม"></select><input class="field" type="date" id="date" aria-label="วันที่ของรูป">
+    <button class="btn" id="save">บันทึก</button><button class="btn plain" id="del">ลบรูป</button>
+  </div>
+  <div class="row"><button class="btn plain" id="dl">ดาวน์โหลด</button></div>
 </dialog>
 
+<dialog class="pop" id="form" aria-labelledby="formTitle">
+  <h2 id="formTitle"></h2>
+  <label for="aName">ชื่ออัลบั้ม<input class="field" id="aName" maxlength="80"></label>
+  <label for="aDate">วันที่<input class="field" type="date" id="aDate"></label>
+  <p class="msg" id="formMsg" role="status"></p>
+  <div class="row"><button class="btn" id="aSave">บันทึก</button><button class="btn plain" id="aCancel">ยกเลิก</button><button class="btn plain" id="aDel" hidden>ลบอัลบั้ม</button></div>
+</dialog>
+
+<dialog class="pop" id="up" aria-labelledby="upTitle">
+  <h2 id="upTitle">อัปโหลดรูป</h2>
+  <label for="upAlbum">อัลบั้ม<select class="field" id="upAlbum"></select></label>
+  <label for="upDate">วันที่ถ่าย (ไม่ใส่ก็ได้ จะใช้วันที่ของอัลบั้ม)<input class="field" type="date" id="upDate"></label>
+  <div id="upBox"><button class="btn" id="pick">เลือกรูปจากเครื่อง</button><p class="msg">หรือลากรูปมาวางตรงนี้</p></div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div id="bar" hidden><i></i></div>
+  <p class="msg" id="upMsg" role="status"></p>
+  <div class="row"><button class="btn plain" id="upClose">ปิด</button></div>
+</dialog>
+
+<dialog class="pop" id="adm" aria-labelledby="admTitle">
+  <h2 id="admTitle">ผู้ดูแล</h2>
+  <label for="admCode">รหัสผู้ดูแล<input class="field" type="password" id="admCode" autocomplete="off"></label>
+  <p class="msg" id="admMsg" role="status"></p>
+  <div class="row"><button class="btn" id="admOk">เข้าสู่โหมดผู้ดูแล</button><button class="btn plain" id="admCancel">ยกเลิก</button></div>
+</dialog>
+
+<script src="config.js"></script>
 <script>
+const CFG=window.NEO_CONFIG||{};
+const BASE=String(CFG.url||'').replace(/\/$/,''),KEY=String(CFG.key||'');
+const configured=/^https:\/\//.test(BASE)&&KEY&&!/PASTE_/.test(KEY);
 const COLORS=['var(--pink)','var(--blue)','var(--teal)','var(--violet)','var(--gold)'];
 const $=id=>document.getElementById(id);
-const src=f=>encodeURI(f);
-let photos=[],albums=[],view='',shown=[],cur=null,loaded=false;
-const albumOf=p=>albums.find(a=>a.id===p.album);
+const hdr=(x={})=>({apikey:KEY,...(KEY.startsWith('eyJ')?{Authorization:'Bearer '+KEY}:{}),...x});
+const pub=p=>BASE+'/storage/v1/object/public/photos/'+p;
+let albums=[],photos=[],view='',shown=[],cur=null,loaded=false,admin=null,editing=null,failed=false;
+try{admin=sessionStorage.getItem('neoAdmin')}catch(_){}
+
+async function rest(path,{method='GET',body,prefer}={}){
+  const r=await fetch(BASE+'/rest/v1/'+path,{method,headers:hdr({'Content-Type':'application/json',...(prefer?{Prefer:prefer}:{})}),body:body?JSON.stringify(body):undefined});
+  const t=await r.text();if(!r.ok)throw new Error(t||r.status);return t?JSON.parse(t):null;
+}
+const rpc=(name,args)=>rest('rpc/'+name,{method:'POST',body:args});
+const albumOf=p=>albums.find(a=>a.id===p.album_id);
 const dateOf=p=>p.date||albumOf(p)?.date||'';
 const color=a=>a?COLORS[(a.color||0)%COLORS.length]:'var(--gold)';
 function thai(d){const t=new Date(d+'T00:00:00');return d&&!isNaN(t)?t.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):''}
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 
+async function load(){
+  if(!configured){loaded=true;render();return}
+  try{
+    const [a,p]=await Promise.all([rest('albums?select=*&order=date.desc.nullslast,created_at.desc'),rest('photos?select=*&hidden=eq.false&order=created_at.desc&limit=1000')]);
+    albums=a||[];photos=p||[];failed=false;
+  }catch(e){failed=true}
+  loaded=true;fillSelects();render();
+}
+function fillSelects(){
+  for(const s of [$('upAlbum'),$('move')]){
+    const was=s.value;
+    s.replaceChildren(new Option('ไม่ระบุอัลบั้ม',''),...albums.map(a=>new Option(a.name+(a.date?' · '+thai(a.date):''),a.id)));
+    if([...s.options].some(o=>o.value===was))s.value=was;
+  }
+}
 function render(){
+  document.body.classList.toggle('admin',!!admin);
   const q=$('q').value.trim().toLowerCase();
   const a=albums.find(x=>x.id===view);if(!a)view='';
-  shown=photos.filter(p=>(!view||p.album===view)&&((p.title||'')+' '+(albumOf(p)?.name||'')).toLowerCase().includes(q));
-  $('head').replaceChildren(a
-    ?el('h2',{},a.name,el('small',{textContent:[thai(a.date),shown.length+' รูป'].filter(Boolean).join(' · ')}))
-    :el('h2',{},albums.length?'อัลบั้มและรูปทั้งหมด':'รูปทั้งหมด',el('small',{textContent:albums.length+' อัลบั้ม · '+photos.length+' รูป'})));
-  $('head').hidden=!loaded||!photos.length;
+  shown=photos.filter(p=>(!view||p.album_id===view)&&((p.title||'')+' '+(albumOf(p)?.name||'')).toLowerCase().includes(q));
+  const h=[];
+  if(a){h.push(el('h2',{},a.name,el('small',{textContent:[thai(a.date),shown.length+' รูป'].filter(Boolean).join(' · ')})));
+    if(admin)h.push(el('button',{className:'btn plain',textContent:'แก้ไขอัลบั้ม',onclick:()=>albumForm(a)}));
+  }else h.push(el('h2',{},albums.length?'อัลบั้มและรูปทั้งหมด':'รูปทั้งหมด',el('small',{textContent:albums.length+' อัลบั้ม · '+photos.length+' รูป'})));
+  $('head').replaceChildren(...h);$('head').hidden=!loaded||!configured||failed;
 
   $('shelf').replaceChildren(...(view?[]:albums.filter(x=>x.name.toLowerCase().includes(q))).map(x=>{
-    const inside=photos.filter(p=>p.album===x.id);
-    const cover=inside[0]?el('img',{className:'cover',src:src(inside[0].file),alt:'',loading:'lazy'}):el('span',{className:'cover'});
+    const inside=photos.filter(p=>p.album_id===x.id);
+    const cover=inside[0]?el('img',{className:'cover',src:pub(inside[0].path),alt:'',loading:'lazy'}):el('span',{className:'cover'});
     const b=el('button',{className:'album',onclick:()=>go(x.id)},cover,el('b',{textContent:x.name}),
       el('small',{textContent:[thai(x.date),inside.length+' รูป'].filter(Boolean).join(' · ')}));
     b.style.setProperty('--c',color(x));return b;
   }));
-
   $('grid').replaceChildren(...shown.map(p=>{
     const al=albumOf(p),f=el('figure');f.style.setProperty('--c',color(al));
-    const i=el('img',{src:src(p.file),alt:p.title||al?.name||'',loading:'lazy'});
+    const i=el('img',{src:pub(p.path),alt:p.title||al?.name||'',loading:'lazy'});
     if(p.w&&p.h){i.width=p.w;i.height=p.h}
     f.append(el('button',{onclick:()=>open(p)},i),
       el('figcaption',{},el('span',{textContent:p.title||''}),el('small',{textContent:thai(dateOf(p))||al?.name||''})));
     return f;
   }));
-  $('empty').hidden=!loaded?false:(shown.length>0||(!view&&$('shelf').children.length>0));
-  if(loaded&&!shown.length){
-    $('emptyTitle').textContent=q?'ไม่พบรูปที่ค้นหา':photos.length?'อัลบั้มนี้ยังไม่มีรูป':'เร็ว ๆ นี้';
-    $('emptyText').textContent=q?'ลองเปลี่ยนคำค้น':photos.length?'':'กำลังเตรียมรูปภาพ กลับมาดูใหม่เร็ว ๆ นี้';
+  $('empty').hidden=loaded&&configured&&!failed&&(shown.length>0||(!view&&$('shelf').children.length>0));
+  if(!loaded)return;
+  if(!configured){$('emptyTitle').textContent='ยังไม่ได้ตั้งค่าฐานข้อมูล';$('emptyText').textContent='ผู้ดูแลต้องใส่ค่าใน config.js ก่อน';}
+  else if(failed){$('emptyTitle').textContent='เปิดคลังรูปไม่ได้';$('emptyText').textContent='ตรวจอินเทอร์เน็ตแล้วลองรีเฟรช หากยังไม่ได้ แจ้งผู้ดูแล';}
+  else if(!shown.length){
+    $('emptyTitle').textContent=q?'ไม่พบรูปที่ค้นหา':view?'อัลบั้มนี้ยังไม่มีรูป':'ยังไม่มีรูปในแกลเลอรี';
+    $('emptyText').textContent=q?'ลองเปลี่ยนคำค้น':'กด "อัปโหลดรูป" เพื่อใส่รูปแรก';
   }
 }
 function go(id){view=id;$('q').value='';scrollTo(0,0);render()}
-$('home').onclick=()=>go('');
-$('q').oninput=render;
+$('home').onclick=()=>go('');$('q').oninput=render;
 
 function open(p){
-  cur=p;$('big').src=src(p.file);$('big').alt=p.title||'';
+  cur=p;$('big').src=pub(p.path);$('big').alt=p.title||'';
   $('lbCap').textContent=[p.title,albumOf(p)?.name,thai(dateOf(p))].filter(Boolean).join(' · ');
-  $('dl').href=src(p.file);$('dl').setAttribute('download',p.file.split('/').pop());
+  $('edit').hidden=!admin;$('title').value=p.title||'';$('move').value=albumOf(p)?p.album_id:'';$('date').value=p.date||'';$('del').textContent='ลบรูป';
   if(!$('lb').open)$('lb').showModal();
 }
 function step(d){const i=shown.indexOf(cur);if(shown.length)open(shown[(i+d+shown.length)%shown.length])}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('close').onclick=()=>$('lb').close();
-$('lb').onkeydown=e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
+$('lb').onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
+$('dl').onclick=async()=>{
+  const u=pub(cur.path);
+  try{const b=await (await fetch(u)).blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='NEO-'+cur.id.slice(0,8)+'.jpg';a.click()}
+  catch(_){window.open(u,'_blank')}
+};
 
-fetch('photos.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
-  albums=(d.albums||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  photos=(d.photos||[]);
-}).catch(()=>{}).finally(()=>{loaded=true;render()});
+/* สร้าง/แก้ไขอัลบั้ม */
+function albumForm(a){
+  editing=a;$('formTitle').textContent=a?'แก้ไขอัลบั้ม':'สร้างอัลบั้มใหม่';
+  $('aName').value=a?.name||'';$('aDate').value=a?.date||'';$('formMsg').textContent='';$('formMsg').className='msg';
+  $('aDel').hidden=!(a&&admin);$('aDel').textContent='ลบอัลบั้ม';$('aSave').disabled=false;$('form').showModal();
+}
+$('newAlbum').onclick=()=>albumForm(null);$('aCancel').onclick=()=>$('form').close();
+$('aSave').onclick=async()=>{
+  const name=$('aName').value.trim(),date=$('aDate').value||null;
+  if(!name){$('formMsg').className='msg bad';$('formMsg').textContent='ใส่ชื่ออัลบั้มก่อน';return}
+  $('aSave').disabled=true;
+  try{
+    let id=editing?.id;
+    if(editing)await rpc('admin_update_album',{code:admin,aid:id,new_name:name,new_date:date});
+    else{id=crypto.randomUUID();await rest('albums',{method:'POST',body:{id,name,date,color:albums.length%5},prefer:'return=minimal'})}
+    $('form').close();await load();if(!editing)go(id);
+  }catch(e){$('formMsg').className='msg bad';$('formMsg').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';$('aSave').disabled=false}
+};
+$('aDel').onclick=async()=>{
+  if($('aDel').textContent==='ลบอัลบั้ม'){$('aDel').textContent='กดอีกครั้งเพื่อยืนยัน (รูปยังอยู่)';return}
+  try{await rpc('admin_delete_album',{code:admin,aid:editing.id});$('form').close();view='';await load()}
+  catch(_){$('formMsg').className='msg bad';$('formMsg').textContent='ลบไม่สำเร็จ'}
+};
+
+/* อัปโหลดรูป */
+$('upOpen').onclick=()=>{
+  if(view){$('upAlbum').value=view;$('upDate').value=''}
+  $('upMsg').textContent='';$('upMsg').className='msg';$('bar').hidden=true;$('up').showModal();
+};
+$('upClose').onclick=()=>$('up').close();
+async function shrink(file){
+  const bmp=await createImageBitmap(file);
+  const k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(bmp,0,0,w,h);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  if(!blob)throw new Error('encode');return{blob,w,h};
+}
+let busy=false;
+async function upload(list){
+  const files=[...list].filter(f=>f.type.startsWith('image/'));
+  if(!files.length||busy)return;
+  if(!configured){$('upMsg').className='msg bad';$('upMsg').textContent='ยังไม่ได้ตั้งค่าฐานข้อมูล';return}
+  busy=true;$('pick').disabled=true;$('bar').hidden=false;
+  const album=$('upAlbum').value||null,date=$('upDate').value||null;let ok=0;const bad=[];
+  for(const [n,f] of files.entries()){
+    $('upMsg').className='msg';$('upMsg').textContent=`กำลังอัปโหลด ${n+1}/${files.length}…`;$('bar').firstChild.style.width=(n/files.length*100)+'%';
+    try{
+      const {blob,w,h}=await shrink(f);const path='u/'+crypto.randomUUID()+'.jpg';
+      const r=await fetch(BASE+'/storage/v1/object/photos/'+path,{method:'POST',headers:hdr({'Content-Type':'image/jpeg','x-upsert':'false'}),body:blob});
+      if(!r.ok)throw new Error(await r.text());
+      await rest('photos',{method:'POST',body:{album_id:album,title:f.name.replace(/\.[^.]+$/,'').slice(0,120),date,path,w,h},prefer:'return=minimal'});
+      ok++;
+    }catch(e){bad.push(f.name)}
+  }
+  $('bar').firstChild.style.width='100%';
+  $('upMsg').className='msg '+(bad.length?'bad':'ok');
+  $('upMsg').textContent=`อัปโหลดแล้ว ${ok} รูป`+(bad.length?` · ไม่สำเร็จ: ${bad.join(', ')} (ลองใช้ไฟล์ JPG หรือ PNG)`:'');
+  busy=false;$('pick').disabled=false;$('file').value='';await load();
+}
+$('pick').onclick=()=>$('file').click();$('file').onchange=e=>upload(e.target.files);
+addEventListener('dragover',e=>{e.preventDefault();if($('up').open)$('upBox').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('upBox').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('upBox').classList.remove('over');if(!$('up').open)$('upOpen').click();upload(e.dataTransfer.files)});
+
+/* ผู้ดูแล */
+$('adminBtn').onclick=()=>{
+  if(admin){admin=null;try{sessionStorage.removeItem('neoAdmin')}catch(_){}$('adminBtn').textContent='ผู้ดูแล';render();return}
+  $('admCode').value='';$('admMsg').textContent='';$('adm').showModal();
+};
+$('admCancel').onclick=()=>$('adm').close();
+$('admOk').onclick=async()=>{
+  const code=$('admCode').value;
+  try{
+    if(await rpc('admin_check',{code})===true){admin=code;try{sessionStorage.setItem('neoAdmin',code)}catch(_){}$('adm').close();$('adminBtn').textContent='ออกจากโหมดผู้ดูแล';render()}
+    else{$('admMsg').className='msg bad';$('admMsg').textContent='รหัสไม่ถูกต้อง'}
+  }catch(_){$('admMsg').className='msg bad';$('admMsg').textContent='ตรวจรหัสไม่สำเร็จ ลองใหม่'}
+};
+$('save').onclick=async()=>{
+  try{await rpc('admin_update_photo',{code:admin,pid:cur.id,new_title:$('title').value.trim(),new_date:$('date').value||null,new_album:$('move').value||null});
+    $('lb').close();await load()}catch(_){$('lbCap').textContent='บันทึกไม่สำเร็จ'}
+};
+$('del').onclick=async()=>{
+  if($('del').textContent==='ลบรูป'){$('del').textContent='กดอีกครั้งเพื่อยืนยันลบ';return}
+  try{await rpc('admin_hide_photo',{code:admin,pid:cur.id});$('lb').close();await load()}catch(_){$('lbCap').textContent='ลบไม่สำเร็จ'}
+};
+if(admin)$('adminBtn').textContent='ออกจากโหมดผู้ดูแล';
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded&&!busy&&!$('lb').open)load()});
+load();
 </script>
 </body>
 </html>
