@@ -113,7 +113,7 @@ html{scroll-padding-top:70px}body{margin:0}[hidden]{display:none!important}img{m
   <button class="chip" id="home" style="--c:var(--blue)">หน้าแรก</button>
   <button class="btn" id="newAlbum">＋ สร้างอัลบั้ม</button>
   <button class="btn" id="upOpen">＋ อัปโหลดรูป</button>
-  <input id="q" type="search" placeholder="ค้นหาชื่อรูปหรืออัลบั้ม" aria-label="ค้นหาชื่อรูปหรืออัลบั้ม">
+  <input id="q" type="search" lang="th" inputmode="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ค้นหาชื่อรูปหรืออัลบั้ม" aria-label="ค้นหาชื่อรูปหรืออัลบั้ม">
 </div></nav>
 <main class="wrap">
   <div id="head"></div>
@@ -131,7 +131,7 @@ html{scroll-padding-top:70px}body{margin:0}[hidden]{display:none!important}img{m
   <img id="big" alt="">
   <p id="lbCap"></p>
   <div class="row" id="edit" hidden>
-    <input class="field" id="title" aria-label="ชื่อรูป" maxlength="120"><select id="move" aria-label="อัลบั้ม"></select><input class="field" type="date" id="date" aria-label="วันที่ของรูป">
+    <input class="field" id="title" aria-label="ชื่อรูป" lang="th" autocomplete="off" spellcheck="false"><select id="move" aria-label="อัลบั้ม"></select><input class="field" type="date" id="date" aria-label="วันที่ของรูป">
     <button class="btn" id="save">บันทึก</button><button class="btn plain" id="del">ลบรูป</button>
   </div>
   <div class="row"><button class="btn plain" id="dl">ดาวน์โหลด</button></div>
@@ -139,7 +139,7 @@ html{scroll-padding-top:70px}body{margin:0}[hidden]{display:none!important}img{m
 
 <dialog class="pop" id="form" aria-labelledby="formTitle">
   <h2 id="formTitle"></h2>
-  <label for="aName">ชื่ออัลบั้ม<input class="field" id="aName" maxlength="80"></label>
+  <label for="aName">ชื่ออัลบั้ม<input class="field" id="aName" lang="th" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
   <label for="aDate">วันที่ (ปี ค.ศ.)<input class="field" type="date" id="aDate"></label>
   <p class="msg" id="formMsg" role="status"></p>
   <div class="row"><button class="btn" id="aSave">บันทึก</button><button class="btn plain" id="aCancel">ยกเลิก</button><button class="btn plain" id="aDel" hidden>ลบอัลบั้ม</button></div>
@@ -217,7 +217,7 @@ function render(){
   const showGrid=!!view||!!q;
   const h=[];
   if(a){h.push(el('h2',{},a.name,el('small',{textContent:[thai(a.date),shown.length+' รูป'].filter(Boolean).join(' · ')})));
-    if(admin&&a.id!=='_none')h.push(el('button',{className:'btn plain',textContent:'แก้ไขอัลบั้ม',onclick:()=>albumForm(a)}));
+    if(a.id!=='_none')h.push(el('button',{className:'btn plain',textContent:'แก้ไขชื่ออัลบั้ม',onclick:()=>albumForm(a)}));
   }else h.push(el('h2',{},albums.length?'อัลบั้มและรูปทั้งหมด':'รูปทั้งหมด',el('small',{textContent:albums.length+' อัลบั้ม · '+photos.length+' รูป'})));
   $('head').replaceChildren(...h);$('head').hidden=!loaded||!configured||failed;
 
@@ -246,7 +246,12 @@ function render(){
   }
 }
 function go(id){view=id;$('q').value='';scrollTo(0,0);render()}
-$('home').onclick=()=>go('');$('q').oninput=render;
+$('home').onclick=()=>go('');
+/* ค้นหา: รอให้พิมพ์เสร็จก่อนค่อยวาดหน้าใหม่ และไม่วาดระหว่างที่คีย์บอร์ดไทยกำลังประกอบตัวอักษร */
+let qTimer=null,composing=false;
+$('q').addEventListener('compositionstart',()=>{composing=true});
+$('q').addEventListener('compositionend',()=>{composing=false;clearTimeout(qTimer);qTimer=setTimeout(render,200)});
+$('q').addEventListener('input',()=>{clearTimeout(qTimer);qTimer=setTimeout(()=>{if(!composing)render()},300)});
 
 function open(p){
   cur=p;$('big').src=pub(p.path);$('big').alt=p.title||'';
@@ -265,18 +270,18 @@ $('dl').onclick=async()=>{
 
 /* สร้าง/แก้ไขอัลบั้ม */
 function albumForm(a){
-  editing=a;$('formTitle').textContent=a?'แก้ไขอัลบั้ม':'สร้างอัลบั้มใหม่';
+  editing=a;$('formTitle').textContent=a?'แก้ไขชื่ออัลบั้ม':'สร้างอัลบั้มใหม่';
   $('aName').value=a?.name||'';$('aDate').value=fixDate(a?.date)||'';$('formMsg').textContent='';$('formMsg').className='msg';
   $('aDel').hidden=!(a&&admin);$('aDel').textContent='ลบอัลบั้ม';$('aSave').disabled=false;$('form').showModal();
 }
 $('newAlbum').onclick=()=>albumForm(null);$('aCancel').onclick=()=>$('form').close();
 $('aSave').onclick=async()=>{
-  const name=$('aName').value.trim(),date=fixDate($('aDate').value);
+  const name=$('aName').value.trim().slice(0,80),date=fixDate($('aDate').value);
   if(!name){$('formMsg').className='msg bad';$('formMsg').textContent='ใส่ชื่ออัลบั้มก่อน';return}
   $('aSave').disabled=true;
   try{
     let id=editing?.id;
-    if(editing)await rpc('admin_update_album',{code:admin,aid:id,new_name:name,new_date:date});
+    if(editing){const r=await rest('albums?id=eq.'+id,{method:'PATCH',body:{name,date},prefer:'return=representation'});if(!r||!r.length)throw new Error('noupdate')}
     else{id=crypto.randomUUID();await rest('albums',{method:'POST',body:{id,name,date,color:albums.length%5},prefer:'return=minimal'})}
     $('form').close();await load();if(!editing)go(id);
   }catch(e){$('formMsg').className='msg bad';$('formMsg').textContent='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';$('aSave').disabled=false}
