@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEO Photo Gallery</title>
+<meta name="description" content="NEO Photo Gallery แกลเลอรีรูปภาพของ NEO แยกอัลบั้มตามวันที่">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;0,700;1,700&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* layout: navy logo stage, sticky album bar, masonry wall */
+:root{--bg:#eef2ff;--card:#fff;--fg:#0c1440;--muted:#545d86;--line:#d5dcf5;--blue:#1257e0;--gold:#ffbe1a;--pink:#e8368f;--teal:#069e92;--violet:#7a45e5;--navy:#071038;
+--display:Kanit,system-ui,sans-serif;--body:Sarabun,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#050a24;--card:#101a46;--fg:#eef1ff;--muted:#a6afd8;--line:#26336e;--blue:#4d8bff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#050a24;--card:#101a46;--fg:#eef1ff;--muted:#a6afd8;--line:#26336e;--blue:#4d8bff;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{color:#fff;text-align:center;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);
+background:radial-gradient(70% 90% at 8% 100%,rgba(232,54,143,.55),transparent 70%),radial-gradient(60% 90% at 94% 90%,rgba(255,190,26,.4),transparent 70%),radial-gradient(70% 80% at 50% 0,rgba(18,87,224,.75),transparent 75%),var(--navy)}
+header .wrap{padding-block:44px 36px}
+header img{width:min(520px,88%);filter:drop-shadow(0 14px 24px rgba(0,0,0,.55))}
+h1{font:italic 700 clamp(1.5rem,5vw,2.4rem)/1.2 var(--display);letter-spacing:.14em;margin:14px 0 4px;text-transform:uppercase}
+header p{margin:0;color:#dbe2ff}
+.stripe{height:8px;background:linear-gradient(90deg,var(--blue) 0 25%,var(--teal) 0 50%,var(--gold) 0 75%,var(--pink) 0);transform-origin:left}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--navy);z-index:6}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:12px;align-items:center}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:24px}
+.album{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;background:var(--card);border:0;border-radius:14px;border-bottom:6px solid var(--c)}
+.album .cover{display:block;aspect-ratio:4/3;width:100%;object-fit:cover;background:linear-gradient(150deg,var(--c),var(--navy))}
+.album b{font:500 1.05rem var(--display);padding:6px 12px 0;overflow-wrap:anywhere}
+.album small{color:var(--muted);padding:0 12px 8px}
+#head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+#head h2{font:700 1.5rem/1.3 var(--display);margin:0;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+#head h2 small{display:block;font:400 .95rem var(--body);color:var(--muted)}
+#picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:12px;margin-bottom:18px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:4}
+figure.sel{outline:5px solid var(--gold)}
+#form{width:min(420px,92vw);height:auto;border-radius:16px;margin:auto;background:var(--card);color:var(--fg);padding:20px}
+#form[open]{display:flex;padding-block:20px}
+#form label{display:flex;flex-direction:column;gap:4px}
+#form h2{font:700 1.3rem var(--display);margin:0}
+dialog::backdrop{background:rgba(5,10,36,.7)}
+.chip{border:2px solid var(--c);background:transparent;border-radius:99px;padding:3px 14px;font:500 .95rem var(--display)}
+.chip[aria-pressed="true"]{background:var(--c);color:#fff}
+.chip[style*="gold"][aria-pressed="true"]{color:#071038}
+#q{margin-left:auto;color:var(--fg);min-width:0;flex:0 1 220px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+main{padding-block:24px 56px}
+#drop{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;border:3px dashed var(--blue);border-radius:18px;padding:18px;background:var(--card);margin-bottom:24px}
+#drop.over{border-color:var(--pink)}
+.btn{border:0;border-radius:10px;padding:8px 20px;font:700 1rem var(--display);background:linear-gradient(135deg,#ffe27a,#ffbe1a 55%,#e89300);color:#071038}
+.btn.plain{background:var(--card);color:var(--fg);border:1px solid var(--line);font-weight:500}
+select,.field{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#status{width:100%;text-align:center;margin:0;color:var(--muted)}
+#status:empty{display:none}
+#grid{columns:4 240px;column-gap:16px}
+figure{margin:0 0 16px;break-inside:avoid;background:var(--card);border-radius:14px;overflow:hidden;border-bottom:6px solid var(--c)}
+figure button{display:block;width:100%;padding:0;border:0;background:none}
+figure img{display:block;width:100%;height:auto;transition:transform .35s}
+figure button{overflow:hidden}
+figure button:hover img{transform:scale(1.05)}
+figcaption{padding:8px 12px;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+figcaption small{color:var(--muted);white-space:nowrap}
+#empty{text-align:center;padding:40px 0}
+#empty h2{font:700 1.6rem var(--display);margin:20px 0 4px}
+#empty p{color:var(--muted);margin:0}
+.fan{display:flex;justify-content:center}
+.fan i{width:clamp(70px,18vw,130px);aspect-ratio:3/4;margin:0 -10px;border-radius:12px;border:6px solid var(--card);box-shadow:0 8px 20px rgba(7,16,56,.25)}
+dialog{border:0;padding:16px;background:#050a24;color:#fff;width:100%;height:100%;max-width:100%;max-height:100%}
+dialog[open]{display:flex;flex-direction:column;gap:12px;padding-block:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-bottom,0px))}
+#big{flex:1;min-height:0;width:100%;object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+dialog .btn.plain,dialog .field,dialog select{background:#101a46;color:#fff;border-color:#33448f}
+#lbCap{text-align:center;margin:0;font:500 1.1rem var(--display)}
+footer{text-align:center;color:var(--muted);padding-block:0 32px;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){figure img{transition:none}}
+
+html{scroll-padding-top:70px}
+body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+#dl{text-decoration:none;display:inline-block}
+#shelf:empty{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <img src="logo.png" alt="โลโก้ NEO">
+  <h1>Photo Gallery</h1>
+  <p>รวมทุกช่วงเวลาดี ๆ ของ NEO ไว้ในที่เดียว</p>
+</div></header>
+<div class="stripe"></div>
+<nav><div class="wrap bar">
+  <button class="chip" id="home" style="--c:var(--blue)">หน้าแรก</button>
+  <input id="q" type="search" placeholder="ค้นหาชื่อรูปหรืออัลบั้ม" aria-label="ค้นหาชื่อรูปหรืออัลบั้ม">
+</div></nav>
+<main class="wrap">
+  <div id="head"></div>
+  <div id="shelf"></div>
+  <div id="grid"></div>
+  <div id="empty">
+    <div class="fan" aria-hidden="true"><i style="background:linear-gradient(150deg,#1257e0,#6fd3ff);transform:rotate(-9deg)"></i><i style="background:linear-gradient(150deg,#ffbe1a,#fff0a8);transform:translateY(-12px)"></i><i style="background:linear-gradient(150deg,#e8368f,#ff9e7a);transform:rotate(9deg)"></i></div>
+    <h2 id="emptyTitle">กำลังโหลดรูป…</h2><p id="emptyText"></p>
+  </div>
+</main>
+<footer>NEO Photo Gallery</footer>
+
+<dialog id="lb" aria-label="ดูรูปขนาดใหญ่">
+  <div class="row"><button class="btn plain" id="prev">‹ ก่อนหน้า</button><button class="btn plain" id="next">ถัดไป ›</button><button class="btn plain" id="close">ปิด ✕</button></div>
+  <img id="big" alt="">
+  <p id="lbCap"></p>
+  <div class="row"><a class="btn plain" id="dl" download>ดาวน์โหลด</a></div>
+</dialog>
+
+<script>
+const COLORS=['var(--pink)','var(--blue)','var(--teal)','var(--violet)','var(--gold)'];
+const $=id=>document.getElementById(id);
+const src=f=>encodeURI(f);
+let photos=[],albums=[],view='',shown=[],cur=null,loaded=false;
+const albumOf=p=>albums.find(a=>a.id===p.album);
+const dateOf=p=>p.date||albumOf(p)?.date||'';
+const color=a=>a?COLORS[(a.color||0)%COLORS.length]:'var(--gold)';
+function thai(d){const t=new Date(d+'T00:00:00');return d&&!isNaN(t)?t.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):''}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  const a=albums.find(x=>x.id===view);if(!a)view='';
+  shown=photos.filter(p=>(!view||p.album===view)&&((p.title||'')+' '+(albumOf(p)?.name||'')).toLowerCase().includes(q));
+  $('head').replaceChildren(a
+    ?el('h2',{},a.name,el('small',{textContent:[thai(a.date),shown.length+' รูป'].filter(Boolean).join(' · ')}))
+    :el('h2',{},albums.length?'อัลบั้มและรูปทั้งหมด':'รูปทั้งหมด',el('small',{textContent:albums.length+' อัลบั้ม · '+photos.length+' รูป'})));
+  $('head').hidden=!loaded||!photos.length;
+
+  $('shelf').replaceChildren(...(view?[]:albums.filter(x=>x.name.toLowerCase().includes(q))).map(x=>{
+    const inside=photos.filter(p=>p.album===x.id);
+    const cover=inside[0]?el('img',{className:'cover',src:src(inside[0].file),alt:'',loading:'lazy'}):el('span',{className:'cover'});
+    const b=el('button',{className:'album',onclick:()=>go(x.id)},cover,el('b',{textContent:x.name}),
+      el('small',{textContent:[thai(x.date),inside.length+' รูป'].filter(Boolean).join(' · ')}));
+    b.style.setProperty('--c',color(x));return b;
+  }));
+
+  $('grid').replaceChildren(...shown.map(p=>{
+    const al=albumOf(p),f=el('figure');f.style.setProperty('--c',color(al));
+    const i=el('img',{src:src(p.file),alt:p.title||al?.name||'',loading:'lazy'});
+    if(p.w&&p.h){i.width=p.w;i.height=p.h}
+    f.append(el('button',{onclick:()=>open(p)},i),
+      el('figcaption',{},el('span',{textContent:p.title||''}),el('small',{textContent:thai(dateOf(p))||al?.name||''})));
+    return f;
+  }));
+  $('empty').hidden=!loaded?false:(shown.length>0||(!view&&$('shelf').children.length>0));
+  if(loaded&&!shown.length){
+    $('emptyTitle').textContent=q?'ไม่พบรูปที่ค้นหา':photos.length?'อัลบั้มนี้ยังไม่มีรูป':'เร็ว ๆ นี้';
+    $('emptyText').textContent=q?'ลองเปลี่ยนคำค้น':photos.length?'':'กำลังเตรียมรูปภาพ กลับมาดูใหม่เร็ว ๆ นี้';
+  }
+}
+function go(id){view=id;$('q').value='';scrollTo(0,0);render()}
+$('home').onclick=()=>go('');
+$('q').oninput=render;
+
+function open(p){
+  cur=p;$('big').src=src(p.file);$('big').alt=p.title||'';
+  $('lbCap').textContent=[p.title,albumOf(p)?.name,thai(dateOf(p))].filter(Boolean).join(' · ');
+  $('dl').href=src(p.file);$('dl').setAttribute('download',p.file.split('/').pop());
+  if(!$('lb').open)$('lb').showModal();
+}
+function step(d){const i=shown.indexOf(cur);if(shown.length)open(shown[(i+d+shown.length)%shown.length])}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('close').onclick=()=>$('lb').close();
+$('lb').onkeydown=e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
+
+fetch('photos.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
+  albums=(d.albums||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  photos=(d.photos||[]);
+}).catch(()=>{}).finally(()=>{loaded=true;render()});
+</script>
+</body>
+</html>
