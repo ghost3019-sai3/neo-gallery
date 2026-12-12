@@ -140,7 +140,7 @@ html{scroll-padding-top:70px}body{margin:0}[hidden]{display:none!important}img{m
 <dialog class="pop" id="form" aria-labelledby="formTitle">
   <h2 id="formTitle"></h2>
   <label for="aName">ชื่ออัลบั้ม<input class="field" id="aName" maxlength="80"></label>
-  <label for="aDate">วันที่<input class="field" type="date" id="aDate"></label>
+  <label for="aDate">วันที่ (ปี ค.ศ.)<input class="field" type="date" id="aDate"></label>
   <p class="msg" id="formMsg" role="status"></p>
   <div class="row"><button class="btn" id="aSave">บันทึก</button><button class="btn plain" id="aCancel">ยกเลิก</button><button class="btn plain" id="aDel" hidden>ลบอัลบั้ม</button></div>
 </dialog>
@@ -183,7 +183,13 @@ const rpc=(name,args)=>rest('rpc/'+name,{method:'POST',body:args});
 const albumOf=p=>albums.find(a=>a.id===p.album_id);
 const dateOf=p=>p.date||albumOf(p)?.date||'';
 const color=a=>a?COLORS[(a.color||0)%COLORS.length]:'var(--gold)';
-function thai(d){const t=new Date(d+'T00:00:00');return d&&!isNaN(t)?t.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):''}
+function thai(d){
+  if(!d)return '';const t=new Date(d+'T00:00:00');if(isNaN(t))return '';
+  const y=t.getFullYear();
+  return y>2400?t.toLocaleDateString('th-TH',{day:'numeric',month:'long'})+' '+y:t.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
+}
+/* ปีที่กรอกเป็น พ.ศ. (เช่น 2569) แปลงเป็น ค.ศ. ก่อนบันทึก */
+function fixDate(d){if(!d)return null;const y=+d.slice(0,4);return y>2400?(y-543)+d.slice(4):d}
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 
 async function load(){
@@ -204,22 +210,25 @@ function fillSelects(){
 function render(){
   document.body.classList.toggle('admin',!!admin);
   const q=$('q').value.trim().toLowerCase();
-  const a=albums.find(x=>x.id===view);if(!a)view='';
-  shown=photos.filter(p=>(!view||p.album_id===view)&&((p.title||'')+' '+(albumOf(p)?.name||'')).toLowerCase().includes(q));
+  const noAlbum=photos.filter(p=>!albumOf(p));
+  const NONE={id:'_none',name:'รูปที่ยังไม่ได้จัดอัลบั้ม',color:4};
+  const a=view==='_none'?NONE:albums.find(x=>x.id===view);if(!a)view='';
+  shown=photos.filter(p=>(!view||(view==='_none'?!albumOf(p):p.album_id===view))&&((p.title||'')+' '+(albumOf(p)?.name||'')).toLowerCase().includes(q));
+  const showGrid=!!view||!!q;
   const h=[];
   if(a){h.push(el('h2',{},a.name,el('small',{textContent:[thai(a.date),shown.length+' รูป'].filter(Boolean).join(' · ')})));
-    if(admin)h.push(el('button',{className:'btn plain',textContent:'แก้ไขอัลบั้ม',onclick:()=>albumForm(a)}));
+    if(admin&&a.id!=='_none')h.push(el('button',{className:'btn plain',textContent:'แก้ไขอัลบั้ม',onclick:()=>albumForm(a)}));
   }else h.push(el('h2',{},albums.length?'อัลบั้มและรูปทั้งหมด':'รูปทั้งหมด',el('small',{textContent:albums.length+' อัลบั้ม · '+photos.length+' รูป'})));
   $('head').replaceChildren(...h);$('head').hidden=!loaded||!configured||failed;
 
-  $('shelf').replaceChildren(...(view?[]:albums.filter(x=>x.name.toLowerCase().includes(q))).map(x=>{
-    const inside=photos.filter(p=>p.album_id===x.id);
+  $('shelf').replaceChildren(...(view?[]:[...albums,...(noAlbum.length?[NONE]:[])].filter(x=>x.name.toLowerCase().includes(q))).map(x=>{
+    const inside=x.id==='_none'?noAlbum:photos.filter(p=>p.album_id===x.id);
     const cover=inside[0]?el('img',{className:'cover',src:pub(inside[0].path),alt:'',loading:'lazy'}):el('span',{className:'cover'});
     const b=el('button',{className:'album',onclick:()=>go(x.id)},cover,el('b',{textContent:x.name}),
       el('small',{textContent:[thai(x.date),inside.length+' รูป'].filter(Boolean).join(' · ')}));
     b.style.setProperty('--c',color(x));return b;
   }));
-  $('grid').replaceChildren(...shown.map(p=>{
+  $('grid').replaceChildren(...(showGrid?shown:[]).map(p=>{
     const al=albumOf(p),f=el('figure');f.style.setProperty('--c',color(al));
     const i=el('img',{src:pub(p.path),alt:p.title||al?.name||'',loading:'lazy'});
     if(p.w&&p.h){i.width=p.w;i.height=p.h}
@@ -227,11 +236,11 @@ function render(){
       el('figcaption',{},el('span',{textContent:p.title||''}),el('small',{textContent:thai(dateOf(p))||al?.name||''})));
     return f;
   }));
-  $('empty').hidden=loaded&&configured&&!failed&&(shown.length>0||(!view&&$('shelf').children.length>0));
+  $('empty').hidden=loaded&&configured&&!failed&&(showGrid?shown.length>0:$('shelf').children.length>0);
   if(!loaded)return;
   if(!configured){$('emptyTitle').textContent='ยังไม่ได้ตั้งค่าฐานข้อมูล';$('emptyText').textContent='ผู้ดูแลต้องใส่ค่าใน config.js ก่อน';}
   else if(failed){$('emptyTitle').textContent='เปิดคลังรูปไม่ได้';$('emptyText').textContent='ตรวจอินเทอร์เน็ตแล้วลองรีเฟรช หากยังไม่ได้ แจ้งผู้ดูแล';}
-  else if(!shown.length){
+  else if(showGrid?!shown.length:!$('shelf').children.length){
     $('emptyTitle').textContent=q?'ไม่พบรูปที่ค้นหา':view?'อัลบั้มนี้ยังไม่มีรูป':'ยังไม่มีรูปในแกลเลอรี';
     $('emptyText').textContent=q?'ลองเปลี่ยนคำค้น':'กด "อัปโหลดรูป" เพื่อใส่รูปแรก';
   }
@@ -242,7 +251,7 @@ $('home').onclick=()=>go('');$('q').oninput=render;
 function open(p){
   cur=p;$('big').src=pub(p.path);$('big').alt=p.title||'';
   $('lbCap').textContent=[p.title,albumOf(p)?.name,thai(dateOf(p))].filter(Boolean).join(' · ');
-  $('edit').hidden=!admin;$('title').value=p.title||'';$('move').value=albumOf(p)?p.album_id:'';$('date').value=p.date||'';$('del').textContent='ลบรูป';
+  $('edit').hidden=!admin;$('title').value=p.title||'';$('move').value=albumOf(p)?p.album_id:'';$('date').value=fixDate(p.date)||'';$('del').textContent='ลบรูป';
   if(!$('lb').open)$('lb').showModal();
 }
 function step(d){const i=shown.indexOf(cur);if(shown.length)open(shown[(i+d+shown.length)%shown.length])}
@@ -257,12 +266,12 @@ $('dl').onclick=async()=>{
 /* สร้าง/แก้ไขอัลบั้ม */
 function albumForm(a){
   editing=a;$('formTitle').textContent=a?'แก้ไขอัลบั้ม':'สร้างอัลบั้มใหม่';
-  $('aName').value=a?.name||'';$('aDate').value=a?.date||'';$('formMsg').textContent='';$('formMsg').className='msg';
+  $('aName').value=a?.name||'';$('aDate').value=fixDate(a?.date)||'';$('formMsg').textContent='';$('formMsg').className='msg';
   $('aDel').hidden=!(a&&admin);$('aDel').textContent='ลบอัลบั้ม';$('aSave').disabled=false;$('form').showModal();
 }
 $('newAlbum').onclick=()=>albumForm(null);$('aCancel').onclick=()=>$('form').close();
 $('aSave').onclick=async()=>{
-  const name=$('aName').value.trim(),date=$('aDate').value||null;
+  const name=$('aName').value.trim(),date=fixDate($('aDate').value);
   if(!name){$('formMsg').className='msg bad';$('formMsg').textContent='ใส่ชื่ออัลบั้มก่อน';return}
   $('aSave').disabled=true;
   try{
@@ -280,7 +289,7 @@ $('aDel').onclick=async()=>{
 
 /* อัปโหลดรูป */
 $('upOpen').onclick=()=>{
-  if(view){$('upAlbum').value=view;$('upDate').value=''}
+  if(view){$('upAlbum').value=view==='_none'?'':view;$('upDate').value=''}
   $('upMsg').textContent='';$('upMsg').className='msg';$('bar').hidden=true;$('up').showModal();
 };
 $('upClose').onclick=()=>$('up').close();
@@ -298,7 +307,7 @@ async function upload(list){
   if(!files.length||busy)return;
   if(!configured){$('upMsg').className='msg bad';$('upMsg').textContent='ยังไม่ได้ตั้งค่าฐานข้อมูล';return}
   busy=true;$('pick').disabled=true;$('bar').hidden=false;
-  const album=$('upAlbum').value||null,date=$('upDate').value||null;let ok=0;const bad=[];
+  const album=$('upAlbum').value||null,date=fixDate($('upDate').value);let ok=0;const bad=[];
   for(const [n,f] of files.entries()){
     $('upMsg').className='msg';$('upMsg').textContent=`กำลังอัปโหลด ${n+1}/${files.length}…`;$('bar').firstChild.style.width=(n/files.length*100)+'%';
     try{
@@ -333,7 +342,7 @@ $('admOk').onclick=async()=>{
   }catch(_){$('admMsg').className='msg bad';$('admMsg').textContent='ตรวจรหัสไม่สำเร็จ ลองใหม่'}
 };
 $('save').onclick=async()=>{
-  try{await rpc('admin_update_photo',{code:admin,pid:cur.id,new_title:$('title').value.trim(),new_date:$('date').value||null,new_album:$('move').value||null});
+  try{await rpc('admin_update_photo',{code:admin,pid:cur.id,new_title:$('title').value.trim(),new_date:fixDate($('date').value),new_album:$('move').value||null});
     $('lb').close();await load()}catch(_){$('lbCap').textContent='บันทึกไม่สำเร็จ'}
 };
 $('del').onclick=async()=>{
